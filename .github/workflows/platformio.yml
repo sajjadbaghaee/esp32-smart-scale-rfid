@@ -1,0 +1,38 @@
+name: Smart Scale CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+      - name: Static regression checks
+        run: python tools/validate_project.py
+      - name: Browser JavaScript syntax checks
+        run: python tools/check_inline_js.py
+      - name: Host RFID and magazine regression tests
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tools/rfid_decoder_host.cpp -o /tmp/rfid_test
+          /tmp/rfid_test
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tools/magazine_logic_host.cpp -o /tmp/magazine_test
+          /tmp/magazine_test
+      - name: Public export check
+        run: python tools/check_public_export.py
+      - name: Prepare CI-only example credentials
+        run: cp include/Secrets.example.h include/Secrets.h
+      - name: Build firmware
+        run: platformio run
+      - name: Build SPIFFS
+        run: platformio run -t buildfs
